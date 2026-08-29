@@ -860,7 +860,15 @@ impl<const CAPACITY: usize> From<&mut str> for FlexibleString<CAPACITY> {
 impl<const CAPACITY: usize> From<String> for FlexibleString<CAPACITY> {
     #[inline]
     fn from(s: String) -> Self {
-        s.as_str().into()
+        if s.len() > CAPACITY {
+            // Long strings: take over the heap buffer instead of allocating
+            // a new one and copying the whole string into it.
+            Self(FlexibleStringInner::Heap(s))
+        } else {
+            // Short strings: copy into the stack buffer so that subsequent
+            // appends stay on the stack fast path.
+            s.as_str().into()
+        }
     }
 }
 

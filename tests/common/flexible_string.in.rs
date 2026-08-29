@@ -320,6 +320,19 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_from_string() {
+    // short string: copied into the stack buffer
+    let s = FlexibleString::from(String::from("hello"));
+    assert_eq!(s, "hello");
+
+    // long string: heap buffer is taken over without copying
+    let long = "x".repeat(TEST_CAPACITY + 1);
+    let s = FlexibleString::from(long.clone());
+    assert_eq!(s.as_str(), long.as_str());
+    assert!(s.capacity() >= long.len());
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);
