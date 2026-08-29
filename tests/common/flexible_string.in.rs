@@ -320,6 +320,21 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_into_string() {
+    // stack variant: copied once
+    let s = FlexibleString::from("hello");
+    assert_eq!(s.into_string(), "hello");
+
+    // heap variant: moved out without copying
+    let long = "x".repeat(TEST_CAPACITY + 1);
+    let s = FlexibleString::from(long.as_str());
+    assert_eq!(s.into_string(), long);
+
+    // From impl
+    assert_eq!(String::from(FlexibleString::from("hello")), "hello");
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);

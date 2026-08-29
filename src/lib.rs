@@ -188,6 +188,29 @@ impl<const CAPACITY: usize> FlexibleString<CAPACITY> {
         }
     }
 
+    /// Converts the `FlexibleString` into a `String`.
+    ///
+    /// This is zero-cost (a move) if the string has been upgraded to the
+    /// heap, otherwise only the initialized bytes are copied once.
+    ///
+    /// # Examples
+    ///
+    /// Basic usage:
+    ///
+    /// ```
+    /// use flexible_string::FlexibleString;
+    ///
+    /// let s = FlexibleString::<200>::from("hello");
+    /// assert_eq!(s.into_string(), String::from("hello"));
+    /// ```
+    #[must_use = "`self` will be dropped if the result is not used"]
+    pub fn into_string(self) -> String {
+        match self.0 {
+            FlexibleStringInner::Stack(s) => s.to_heap(None),
+            FlexibleStringInner::Heap(h) => h,
+        }
+    }
+
     /// Converts a vector of bytes to a `FlexibleString`.
     ///
     /// # Examples
@@ -861,6 +884,13 @@ impl<const CAPACITY: usize> From<String> for FlexibleString<CAPACITY> {
     #[inline]
     fn from(s: String) -> Self {
         s.as_str().into()
+    }
+}
+
+impl<const CAPACITY: usize> From<FlexibleString<CAPACITY>> for String {
+    #[inline]
+    fn from(s: FlexibleString<CAPACITY>) -> Self {
+        s.into_string()
     }
 }
 
