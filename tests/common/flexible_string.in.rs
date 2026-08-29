@@ -320,6 +320,37 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_push_string() {
+    // fits on the stack: copied, buffer of the string released
+    let mut s = FlexibleString::new();
+    s.push_string(String::from("hello"));
+    s.push_string(String::from(", world"));
+    s.push_str("!");
+    assert_eq!(s, "hello, world!");
+
+    // stack would overflow: the buffer of the string is adopted, with the
+    // existing contents moved to its front
+    let mut s = FlexibleString::from("prefix");
+    let big = format!("{}suffix", "x".repeat(TEST_CAPACITY));
+    let expected = format!("prefix{}", big);
+    s.push_string(big);
+    assert_eq!(s.as_str(), expected);
+
+    // empty stack variant: pure adoption, no copy at all
+    let mut s = FlexibleString::new();
+    let big = "y".repeat(TEST_CAPACITY + 1);
+    let expected = big.clone();
+    s.push_string(big);
+    assert_eq!(s.as_str(), expected);
+    assert!(s.capacity() >= expected.len());
+
+    // heap variant: behaves like push_str
+    let mut s = FlexibleString::from("z".repeat(TEST_CAPACITY + 1).as_str());
+    s.push_string(String::from("tail"));
+    assert_eq!(&s[s.len() - 4..], "tail");
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);

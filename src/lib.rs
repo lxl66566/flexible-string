@@ -188,6 +188,51 @@ impl<const CAPACITY: usize> FlexibleString<CAPACITY> {
         }
     }
 
+    /// Appends a given [`String`] onto the end of this `FlexibleString`.
+    ///
+    /// This is like [`push_str`], but can avoid copying the contents of
+    /// `string`: when appending it would overflow the stack buffer, the
+    /// current contents are moved into the heap buffer of `string` and the
+    /// buffer is adopted as the heap variant, instead of allocating a new
+    /// buffer and copying everything into it.
+    ///
+    /// If the result fits into the stack buffer, the bytes are copied onto
+    /// the stack (as with [`push_str`]) so that later appends stay on the
+    /// stack, and the buffer of `string` is released.
+    ///
+    /// [`push_str`]: FlexibleString::push_str
+    ///
+    /// # Examples
+    ///
+    /// Basic usage:
+    ///
+    /// ```
+    /// use flexible_string::FlexibleString;
+    ///
+    /// let mut s = FlexibleString::<200>::new();
+    /// s.push_string(String::from("hello"));
+    /// s.push_string(String::from(", world"));
+    /// assert_eq!(s, "hello, world");
+    /// ```
+    pub fn push_string(&mut self, mut string: String) {
+        match &mut self.0 {
+            FlexibleStringInner::Stack(s) => match s.push_str(&string) {
+                Ok(()) => {}
+                Err(_) => {
+                    // The stack buffer would overflow. Instead of upgrading
+                    // through `to_heap` (which allocates a fresh buffer and
+                    // copies the whole `string` into it), move the current
+                    // contents into the front of `string` and adopt its
+                    // buffer as the heap variant.
+                    let bytes = s.as_str();
+                    string.insert_str(0, bytes);
+                    *self = Self(FlexibleStringInner::Heap(string));
+                }
+            },
+            FlexibleStringInner::Heap(h) => h.push_str(&string),
+        }
+    }
+
     /// Converts a vector of bytes to a `FlexibleString`.
     ///
     /// # Examples
