@@ -86,8 +86,27 @@ pub struct FromUtf8Error {
 /// some APIs are not yet implemented or cannot be implemented. For implemented
 /// methods, the documentation and examples of standard `String` apply to them
 /// as well.
-#[derive(Clone)]
 pub struct FlexibleString<const CAPACITY: usize>(FlexibleStringInner<CAPACITY>);
+
+// Not derived: cloning a `StackString` must only copy the initialized `len`
+// bytes, while `derive` would copy the whole `CAPACITY`-sized array.
+impl<const CAPACITY: usize> Clone for FlexibleString<CAPACITY> {
+    #[inline]
+    fn clone(&self) -> Self {
+        match &self.0 {
+            FlexibleStringInner::Stack(s) => Self(FlexibleStringInner::Stack(s.clone())),
+            FlexibleStringInner::Heap(h) => Self(FlexibleStringInner::Heap(h.clone())),
+        }
+    }
+
+    #[inline]
+    fn clone_from(&mut self, source: &Self) {
+        match (&mut self.0, &source.0) {
+            (FlexibleStringInner::Stack(s), FlexibleStringInner::Stack(src)) => s.clone_from(src),
+            (_, src) => *self = Self(src.clone()),
+        }
+    }
+}
 
 #[derive(Clone)]
 enum FlexibleStringInner<const CAPACITY: usize> {
@@ -1049,10 +1068,26 @@ impl<const CAPACITY: usize> fmt::Debug for FlexibleString<CAPACITY> {
     }
 }
 
-#[derive(Clone)]
 struct StackString<const CAPACITY: usize> {
     data: [MaybeUninit<u8>; CAPACITY],
     len: usize,
+}
+
+// Not derived: `derive` would memcpy the whole `CAPACITY`-sized `data` array
+// regardless of `len`, which wastes work whenever `len << CAPACITY`.
+impl<const CAPACITY: usize> Clone for StackString<CAPACITY> {
+    #[inline]
+    fn clone(&self) -> Self {
+        let mut res = Self::new();
+        unsafe { res.copy_append_unchecked(self.as_ptr(), self.len) }
+        res
+    }
+
+    #[inline]
+    fn clone_from(&mut self, source: &Self) {
+        self.len = 0;
+        unsafe { self.copy_append_unchecked(source.as_ptr(), source.len) }
+    }
 }
 
 // Err(EstimatedCapacity) if the stack size is not enough, we must switch to use the heap.

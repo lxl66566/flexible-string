@@ -320,6 +320,36 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_clone() {
+    // stack variant
+    let s = FlexibleString::from("hello");
+    assert_eq!(s.clone(), s);
+
+    // heap variant
+    let long = "x".repeat(TEST_CAPACITY + 1);
+    let s = FlexibleString::from(long.as_str());
+    assert_eq!(s.clone(), s);
+}
+
+#[test]
+fn test_clone_from() {
+    let mut a = FlexibleString::from("aaaa");
+    let b = FlexibleString::from("bb");
+    a.clone_from(&b);
+    assert_eq!(a, "bb");
+
+    let mut c = FlexibleString::from("cc");
+    let long = "x".repeat(TEST_CAPACITY + 1);
+    let d = FlexibleString::from(long.as_str());
+    c.clone_from(&d);
+    assert_eq!(c, d);
+
+    let mut e = FlexibleString::from(long.as_str());
+    e.clone_from(&b);
+    assert_eq!(e, "bb");
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);
