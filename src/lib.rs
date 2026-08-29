@@ -106,12 +106,7 @@ macro_rules! common_methods_inner {
         match $($($self_qual)*)? $self.0 {
             FlexibleStringInner::Stack(s) => {
                 match s.$fn_name $(::<$generics>)? ($($arg_name),*) {
-                    Err(capacity) => {
-                        let mut heap = s.to_heap(capacity);
-                        let res = heap.$fn_name($($arg_name),*);
-                        *$self = Self(FlexibleStringInner::Heap(heap));
-                        res
-                    },
+                    Err(capacity) => $self.upgrade_with(capacity, |heap| heap.$fn_name($($arg_name),*)),
                     Ok(res) => res
                 }
             },
@@ -186,6 +181,21 @@ impl<const CAPACITY: usize> FlexibleString<CAPACITY> {
         } else {
             Self(FlexibleStringInner::Stack(StackString::new()))
         }
+    }
+
+    // Out-of-line and marked cold: the upgrade path involves a heap
+    // allocation and is expected to be rarely taken, keeping the inlined
+    // fast paths of the `MAYBE_UPGRADE` methods small.
+    #[cold]
+    #[inline(never)]
+    fn upgrade_with<F: FnOnce(&mut String)>(&mut self, capacity: Option<usize>, f: F) {
+        let stack = match &mut self.0 {
+            FlexibleStringInner::Stack(s) => s,
+            FlexibleStringInner::Heap(_) => unreachable!(),
+        };
+        let mut heap = stack.to_heap(capacity);
+        f(&mut heap);
+        self.0 = FlexibleStringInner::Heap(heap);
     }
 
     /// Converts a vector of bytes to a `FlexibleString`.
