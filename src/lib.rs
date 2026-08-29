@@ -1291,9 +1291,17 @@ impl<const CAPACITY: usize> StackString<CAPACITY> {
         let bytes = self.as_bytes();
 
         if let Some(capacity) = estimated_capacity {
+            // Follow the amortized growth policy of `std`: consider the stack
+            // buffer as the old capacity, so that the heap buffer reserves at
+            // least twice of it, avoiding an immediate reallocation on the
+            // next overflow after the upgrade.
+            let capacity = capacity.max(CAPACITY.saturating_mul(2));
             let mut vec = Vec::with_capacity(capacity);
-            vec.extend_from_slice(bytes);
-            unsafe { String::from_utf8_unchecked(vec) }
+            unsafe {
+                ptr::copy_nonoverlapping(bytes.as_ptr(), vec.as_mut_ptr(), bytes.len());
+                vec.set_len(bytes.len());
+                String::from_utf8_unchecked(vec)
+            }
         } else {
             unsafe { String::from_utf8_unchecked(bytes.into()) }
         }

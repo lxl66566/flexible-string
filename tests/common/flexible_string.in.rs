@@ -320,6 +320,17 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_upgrade_capacity_slack() {
+    let mut s = FlexibleString::new();
+    let filler = "x".repeat(TEST_CAPACITY + 1);
+    s.push_str(&filler);
+    // after the stack-to-heap upgrade, the heap buffer should keep amortized
+    // slack instead of the exact size needed
+    assert!(s.capacity() >= filler.len());
+    assert!(s.capacity() >= TEST_CAPACITY.saturating_mul(2));
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);
