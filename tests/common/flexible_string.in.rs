@@ -320,6 +320,22 @@ fn test_pop() {
 // "unimpl" }
 
 #[test]
+fn test_extend_multiple() {
+    // stays within the stack buffer
+    let mut s = FlexibleString::new();
+    s.extend(["aaa", "bbb", "ccc"]);
+    assert_eq!(s, "aaabbbccc");
+
+    // crosses the stack buffer, upgrades once via the pre-reserve
+    let parts = ["abcdefgh"; 64]; // 8B x 64 = 512 bytes
+    let mut s = FlexibleString::new();
+    s.extend(parts);
+    assert_eq!(s.len(), 512);
+    assert_eq!(&s[..8], "abcdefgh");
+    assert_eq!(&s[504..], "abcdefgh");
+}
+
+#[test]
 fn test_str_truncate() {
     let mut s = FlexibleString::from("12345");
     s.truncate(5);

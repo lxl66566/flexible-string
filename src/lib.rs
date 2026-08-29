@@ -949,7 +949,10 @@ impl<'a, const CAPACITY: usize> Extend<&'a char> for FlexibleString<CAPACITY> {
 
 impl<'a, const CAPACITY: usize> Extend<&'a str> for FlexibleString<CAPACITY> {
     fn extend<I: IntoIterator<Item = &'a str>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(s));
+        let iterator = iter.into_iter();
+        let (lower_bound, _) = iterator.size_hint();
+        self.reserve(lower_bound);
+        iterator.for_each(move |s| self.push_str(s));
     }
 
     // comment out this function since it is currently unstable.
@@ -962,7 +965,10 @@ impl<'a, const CAPACITY: usize> Extend<&'a str> for FlexibleString<CAPACITY> {
 
 impl<'a, const CAPACITY: usize> Extend<Box<str>> for FlexibleString<CAPACITY> {
     fn extend<I: IntoIterator<Item = Box<str>>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(&s));
+        let iterator = iter.into_iter();
+        let (lower_bound, _) = iterator.size_hint();
+        self.reserve(lower_bound);
+        iterator.for_each(move |s| self.push_str(&s));
     }
 }
 
@@ -970,7 +976,10 @@ impl<const CAPACITY_LHS: usize, const CAPACITY_RHS: usize> Extend<FlexibleString
     for FlexibleString<CAPACITY_LHS>
 {
     fn extend<I: IntoIterator<Item = FlexibleString<CAPACITY_RHS>>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(&s));
+        let iterator = iter.into_iter();
+        let (lower_bound, _) = iterator.size_hint();
+        self.reserve(lower_bound);
+        iterator.for_each(move |s| self.push_str(&s));
     }
 
     // comment out this function since it is currently unstable.
